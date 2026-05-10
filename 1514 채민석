@@ -1,0 +1,85 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib import rc
+import platform
+
+# ==========================================
+# 1. 한글 폰트 설정 (그래프 깨짐 방지)
+# ==========================================
+if platform.system() == 'Windows':
+    rc('font', family='Malgun Gothic')
+elif platform.system() == 'Darwin': # Mac
+    rc('font', family='AppleGothic')
+else:
+    rc('font', family='NanumGothic')
+
+plt.rcParams['axes.unicode_minus'] = False # 마이너스 기호 깨짐 방지
+
+# ==========================================
+# 2. 데이터 준비 (YOUR_JSON_ITEMS에 데이터 리스트를 넣으세요)
+# ==========================================
+data = {
+    "response": {
+        "body": {
+            "items": [
+                # 여기에 실제 JSON items 리스트를 붙여넣으세요.
+                # 예: {"dataTime": "2023-10-27 10:00", "pm10Value": "35", ...}
+            ]
+        }
+    }
+}
+
+items = data["response"]["body"]["items"]
+
+# ==========================================
+# 3. 데이터 전처리 (Pandas 활용)
+# ==========================================
+rows = []
+for item in items:
+    rows.append({
+        "시간": item.get("dataTime"),
+        "미세먼지(PM10)": item.get("pm10Value"),
+        "초미세먼지(PM25)": item.get("pm25Value"),
+        "오존(O3)": item.get("o3Value"),
+        "통합대기환경지수(KHAI)": item.get("khaiValue")
+    })
+
+df = pd.DataFrame(rows)
+
+# 숫자로 변환 (데이터가 '-'이거나 비어있으면 NaN으로 처리)
+cols_to_num = ["미세먼지(PM10)", "초미세먼지(PM25)", "오존(O3)", "통합대기환경지수(KHAI)"]
+for col in cols_to_num:
+    df[col] = pd.to_numeric(df[col], errors='coerce')
+
+# 시간 데이터 형식 변환 및 정렬
+df["시간"] = pd.to_datetime(df["시간"], errors='coerce')
+df = df.dropna(subset=["시간"]).sort_values("시간")
+
+# ==========================================
+# 4. 분석 결과 출력
+# ==========================================
+print("\n[데이터 요약 통계]")
+print(df.describe())
+
+print("\n[미세먼지 나쁨 구간 (50 이상)]")
+bad_air = df[df["미세먼지(PM10)"] >= 50][["시간", "미세먼지(PM10)"]]
+print(bad_air if not bad_air.empty else "없음")
+
+# ==========================================
+# 5. 시각화 (그래프 그리기)
+# ==========================================
+plt.figure(figsize=(12, 6))
+
+# 미세먼지와 초미세먼지 시각화
+plt.plot(df["시간"], df["미세먼지(PM10)"], marker='o', label="PM10 (미세먼지)")
+plt.plot(df["시간"], df["초미세먼지(PM25)"], marker='s', label="PM25 (초미세먼지)")
+
+plt.title("전북 지역 대기질 변화 추이", fontsize=15)
+plt.xlabel("측정 시간")
+plt.ylabel("농도 (µg/m³)")
+plt.legend()
+plt.grid(True, linestyle='--', alpha=0.7)
+plt.xticks(rotation=45)
+plt.tight_layout()
+
+plt.show()
